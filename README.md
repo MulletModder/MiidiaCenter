@@ -1,0 +1,1 @@
+The website of Mii-dia Center, made by online/build.py on the main branch. It downloads transformers.js, ONNX Runtime Web, Silero VAD, Whisper base and Mediabunny (MPL 2.0) from the npm registry when it is used. x264.wasm is x264 (GPL 2 or later), built from the files in x264.
