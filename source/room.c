@@ -4,15 +4,28 @@ static Tex*logo;static bool logo_try; // the lettering, 390x256 of 512x256
 static void logo_load(void){if(logo_try)return;logo_try=true;size_t n;u16*d=load_z("romfs:/gfx/logo.tex",&n);if(d&&(logo=tex_new(512,256,TEX_4444)))tex_put(logo,d,512,256,512);free(d);}
 struct View vw;int shelf_page,comic_page,sel[K_N];
 #define R 2.2f
-static Tex*rt[4],*rd_[4];static int rs[4];static u32 amb=0xffffffff;static float eye[3],fw_[3];static float covershow;
+static Tex*rt[5],*rd_[5];static int rs[4];static u32 amb=0xffffffff;static float eye[3],fw_[3];static float covershow;
 static u32 mulc(u32 a,u32 b){u32 o=0;for(int i=0;i<4;i++)o|=((a>>(i*8)&255)*(b>>(i*8)&255)/255)<<(i*8);return o;}
 static void st(int k,float u,float v,float d,float o[3]){static const float S[4]={0,1,0,-1},C[4]={1,0,-1,0};float s=S[k],c=C[k];o[0]=s*(R-d)+c*u;o[1]=v;o[2]=-c*(R-d)+s*u;}
 static void sq(Tex*t,int fl,int k,float u0,float v0,float u1,float v1,float d0,float d1,float tu,float tv,u32 c){float a[3],b[3],e[3],f[3];st(k,u0,v1,d1,a);st(k,u1,v1,d1,b);st(k,u1,v0,d0,e);st(k,u0,v0,d0,f);quad3(t,fl,a,b,e,f,0,0,tu,tv,c);}
 static void splash(int i){if(!gfx_frame_begin())return;gfx_target(SCR_LEFT,HEX(0x0a1226));gfx_ortho();if(logo){image(logo,143,68,114,75,0,0,389.5f/512,255.5f/256,0xffffffff);}else text_c(F28,200,92,HEX(0xffd07a),APP_NAME);text_c(F12,200,160,HEX(0xb9c7bb),"Turning on the lamps");rrect(140,182,120,6,3,HEX(0x1c2946));rrect(140,182,12+36*i,6,3,HEX(0xe0a42e));batch_end();gfx_frame_end();}
-void room_init(void){size_t n;logo_load();const char*g[4]={"shell","walls","a","b"};char p[64];boot_step("first picture");splash(0);splash(0);for(int i=0;i<4;i++){char m[32];snprintf(m,sizeof m,"room %d of 4",i+1);boot_step(m);splash(i);snprintf(p,sizeof p,"romfs:/gfx/%s.tex",g[i]);u16*d=load_z(p,&n);rt[i]=tex_new(1024,1024,TEX_565);if(d&&rt[i])tex_put(rt[i],d,1024,1024,1024);free(d);
-		// an older 3DS has no room for the daylight set, so it only gets the tint
-		if(plat_is_new){snprintf(p,sizeof p,"romfs:/gfx/%s_d.tex",g[i]);d=load_z(p,&n);if(d&&(rd_[i]=tex_new(1024,1024,TEX_565)))tex_put(rd_[i],d,1024,1024,1024);free(d);}}
-	u8*d=load_z("romfs:/gfx/room.bin",&n);u32 o=4;if(d)for(int i=0;i<4;i++){u32 c;memcpy(&c,d+o,4);o+=4;Vtx*v=malloc(c*sizeof(Vtx));for(u32 j=0;j<c;j++){memcpy(&v[j],d+o,20);o+=20;v[j].c=0xffffffff;}rs[i]=gfx_static(v,c);free(v);}free(d);}
+// The room comes as a model (four sheets of texture) or as pictures of it: six faces of a cube around the middle, made by tools/bake.c.
+// Only one of the two is in memory. An older 3DS gets the pictures at half size, and then has room for the daylight set.
+static int ps_[6];static int inmem=-1;
+static Tex*sheet_load(const char*name,int fmt,int w,int h,bool half){char p[64];snprintf(p,sizeof p,"romfs:/gfx/%s.tex",name);size_t n;u16*d=load_z(p,&n);if(!d||n<(size_t)w*h*2){free(d);return NULL;}
+	if(half){for(int y=0;y<h/2;y++)for(int x=0;x<w/2;x++){const u16*s=d+y*2*w+x*2;u32 a[4]={s[0],s[1],s[w],s[w+1]};int r=0,g=0,b=0,q=0;for(int i=0;i<4;i++){r+=a[i]>>11;if(fmt==TEX_5551){g+=a[i]>>6&31;b+=a[i]>>1&31;q+=a[i]&1;}else{g+=a[i]>>5&63;b+=a[i]&31;}}d[y*(w/2)+x]=fmt==TEX_5551?(r+2)/4<<11|(g+2)/4<<6|(b+2)/4<<1|(q>=2):(r+2)/4<<11|(g+2)/4<<5|(b+2)/4;}w/=2;h/=2;}
+	Tex*t=tex_new(w,h,fmt);if(t)tex_put(t,d,w,h,w);free(d);return t;}
+static void room_free(void){for(int i=0;i<5;i++){tex_free(rt[i]);tex_free(rd_[i]);rt[i]=rd_[i]=NULL;}}
+static bool room_load(int pre,bool boot){static const char*g[2][5]={{"shell","walls","a","b",NULL},{"pre0","pre1","pre2","pre3","pre4"}};char p[32];bool ok=true;for(int i=0;i<4+pre;i++){if(boot){snprintf(p,sizeof p,"room %d of %d",i+1,4+pre);boot_step(p);}splash(i<4?i:3);if(!boot&&!i)splash(0); // two frames on, the graphics chip has let go of the old sheets
+		if(!i)room_free();int f=pre&&!i?TEX_5551:TEX_565,s=i<4?1024:512;bool half=pre&&!plat_is_new;if(!(rt[i]=sheet_load(g[pre][i],f,s,1024,half)))ok=false;
+		if(plat_is_new||pre){snprintf(p,sizeof p,"%s_d",g[pre][i]);rd_[i]=sheet_load(p,f,s,1024,half);}} // an older 3DS has no space for the model's daylight set: it only gets the tint
+	inmem=pre;return ok;}
+void room_init(void){size_t n;logo_load();boot_step("first picture");splash(0);splash(0);if(!room_load(save.room,true)&&!save.room){save.room=1;room_load(1,true);}
+	u8*d=load_z("romfs:/gfx/room.bin",&n);u32 o=4;if(d)for(int i=0;i<4;i++){u32 c;memcpy(&c,d+o,4);o+=4;Vtx*v=malloc(c*sizeof(Vtx));for(u32 j=0;j<c;j++){memcpy(&v[j],d+o,20);o+=20;v[j].c=0xffffffff;}rs[i]=gfx_static(v,c);free(v);}free(d);
+	for(int k=0;k<5;k++){Vtx v[12];int m=0;const float H=2.05f,e=k<4?.5f/1024:1.f/512;for(int f=k;f<(k<4?k+1:6);f++){static const float S[4]={0,1,0,-1},C[4]={1,0,-1,0};float X[3]={1,0,0},U[3]={0,1,0},F[3]={0,0,0};if(f<4){X[0]=C[f];X[2]=S[f];F[0]=S[f];F[2]=-C[f];}else{F[1]=f==4?1:-1;U[1]=0;U[2]=f==4?1:-1;}
+			static const int I[6]={0,1,2,0,2,3};for(int j=0;j<6;j++){int c=I[j];float x=c==1||c==2?1:-1,y=c<2?1:-1,tv=(1-y)/2;if(k==4)tv=(f-4)*.5f+e+tv*(.5f-2*e);Vtx*w=&v[m++];w->x=(F[0]+X[0]*x+U[0]*y)*H;w->y=1.32f+(F[1]+X[1]*x+U[1]*y)*H;w->z=(F[2]+X[2]*x+U[2]*y)*H;w->u=(x+1)/2;w->v=tv;w->c=0xffffffff;}}ps_[k]=gfx_static(v,m);}}
+// changes over when the setting changed: the frame that was begun is closed first, as the loading picture needs its own
+void room_mode(void){if(save.room==inmem||wifi_on)return;gfx_frame_end();if(!room_load(save.room,false)&&!save.room){save.room=1;room_load(1,false);ui_toast("Not enough memory for the full 3D room.");}while(!gfx_frame_begin())if(plat_dead)return;}
 // ---- the sun. Its height comes from the console's clock and date, for a place at 40 degrees north.
 static struct{float el,arc,day,night,moon;bool on;}sun;static u32 sky[4];
 static float ss(float a,float b,float x){x=CLAMP((x-a)/(b-a),0,1);return x*x*(3-2*x);}
@@ -26,21 +39,22 @@ void sun_tick(void){
 	u32 day=plat_is_new?0xffffffff:HEX(0xfffdf8);amb=mixc(mixc(0xffffffff,day,sun.day),HEX(0xb4b0cc),sun.night);}
 static void vq(const float p[4][3],const u32 c[4],int fl){batch_end();Vtx q[6];static const int I[6]={0,1,2,0,2,3};for(int i=0;i<6;i++){const float*a=p[I[i]];q[i]=(Vtx){a[0],a[1],a[2],0,0,c[I[i]]};}gfx_draw(NULL,fl,q,6);}
 static void ball2(float u,float v,float d,float r,u32 in,u32 out,int fl){batch_end();Vtx q[60];int m=0;float c[3];st(0,u,v,d,c);for(int i=0;i<20;i++){float a=2*PI_F*i/20,b=2*PI_F*(i+1)/20,p[3],e[3];st(0,u+cosf(a)*r,v+sinf(a)*r,d,p);st(0,u+cosf(b)*r,v+sinf(b)*r,d,e);q[m++]=(Vtx){c[0],c[1],c[2],0,0,in};q[m++]=(Vtx){p[0],p[1],p[2],0,0,out};q[m++]=(Vtx){e[0],e[1],e[2],0,0,out};}gfx_draw(NULL,fl,q,m);}
-static void draw_sky(void){
+static void draw_sky(void){bool fx=!save.plain;
 	static const float B[5]={.95f,1.31f,1.67f,2.02f,2.15f};
 	for(int s=-1;s<=1;s+=2){float a=s<0?-2.04f:1.40f,b=a+.64f;
 		for(int i=0;i<4;i++){float p[4][3];st(0,a,B[i+1],-.068f,p[0]);st(0,b,B[i+1],-.068f,p[1]);st(0,b,B[i],-.068f,p[2]);st(0,a,B[i],-.068f,p[3]);u32 lo=sky[i],hi=sky[i<3?i+1:3];vq(p,(u32[4]){hi,hi,lo,lo},G_DEPTH);}
-		float n=sun.night;if(n>.02f)for(int i=0;i<16;i++){float u=a+.03f+fmodf(i*.377f+s*.11f+1,1)*.58f,v=1.45f+fmodf(i*.618f+.3f,1)*.67f,q=.0035f+.002f*(i%3),t=.65f+.35f*sinf(app_t*(.8f+.13f*(i%5))+i);sq(NULL,G_DEPTH|G_NOWRITE,0,u-q,v-q,u+q,v+q,-.0672f,-.0672f,0,0,alpha(HEX(0xfff3d0),n*t));}
+		float n=sun.night;if(n>.02f&&fx)for(int i=0;i<16;i++){float u=a+.03f+fmodf(i*.377f+s*.11f+1,1)*.58f,v=1.45f+fmodf(i*.618f+.3f,1)*.67f,q=.0035f+.002f*(i%3),t=.65f+.35f*sinf(app_t*(.8f+.13f*(i%5))+i);sq(NULL,G_DEPTH|G_NOWRITE,0,u-q,v-q,u+q,v+q,-.0672f,-.0672f,0,0,alpha(HEX(0xfff3d0),n*t));}
 		batch_end();}
-	if(sun.el>-6){float u=2.0f*sun.arc,v=1.13f+sun.el*.026f;u32 g=mixc(HEX(0xffb060),HEX(0xfff6d8),ss(2,16,sun.el));ball2(u,v,-.0668f,.42f,alpha(g,.42f),g&0xffffff,G_DEPTH|G_NOWRITE|G_ADD);ball2(u,v,-.0664f,.062f,mixc(HEX(0xffd27a),HEX(0xfffbea),ss(0,14,sun.el)),mixc(HEX(0xffa04e),HEX(0xfff0b8),ss(0,14,sun.el)),G_DEPTH|G_NOWRITE);}
-	if(sun.night>.05f){float m=fabsf(sun.moon),u=1.95f*sun.moon,v=1.15f+(1-m)*1.6f;ball2(u,v,-.0668f,.2f,alpha(HEX(0xbfd0ff),.25f*sun.night),HEX(0xbfd0ff)&0xffffff,G_DEPTH|G_NOWRITE|G_ADD);ball2(u,v,-.0664f,.05f,alpha(HEX(0xf4f1e2),sun.night),alpha(HEX(0xd9dbe0),sun.night),G_DEPTH|G_NOWRITE);}
-	if(sun.day>.05f)for(int i=0;i<6;i++){float w=.17f+.05f*(i%3),u=(i&1?1.4f:-2.04f)-w+fmodf(app_t*.006f+i*.41f,1)*(.64f+2*w),v=1.55f+.11f*i-(i&1)*.05f;u32 c=alpha(0xffffffff,.5f*sun.day);for(int j=0;j<3;j++)ball2(u+(j-1)*w*.45f,v+(j==1)*.02f,-.066f+.0002f*j,w*(j==1?.42f:.32f),c,0x00ffffff,G_DEPTH|G_NOWRITE);}
+	if(sun.el>-6){float u=2.0f*sun.arc,v=1.13f+sun.el*.026f;u32 g=mixc(HEX(0xffb060),HEX(0xfff6d8),ss(2,16,sun.el));if(fx)ball2(u,v,-.0668f,.42f,alpha(g,.42f),g&0xffffff,G_DEPTH|G_NOWRITE|G_ADD);ball2(u,v,-.0664f,.062f,mixc(HEX(0xffd27a),HEX(0xfffbea),ss(0,14,sun.el)),mixc(HEX(0xffa04e),HEX(0xfff0b8),ss(0,14,sun.el)),G_DEPTH|G_NOWRITE);}
+	if(sun.night>.05f){float m=fabsf(sun.moon),u=1.95f*sun.moon,v=1.15f+(1-m)*1.6f;if(fx)ball2(u,v,-.0668f,.2f,alpha(HEX(0xbfd0ff),.25f*sun.night),HEX(0xbfd0ff)&0xffffff,G_DEPTH|G_NOWRITE|G_ADD);ball2(u,v,-.0664f,.05f,alpha(HEX(0xf4f1e2),sun.night),alpha(HEX(0xd9dbe0),sun.night),G_DEPTH|G_NOWRITE);}
+	if(sun.day>.05f&&fx)for(int i=0;i<6;i++){float w=.17f+.05f*(i%3),u=(i&1?1.4f:-2.04f)-w+fmodf(app_t*.006f+i*.41f,1)*(.64f+2*w),v=1.55f+.11f*i-(i&1)*.05f;u32 c=alpha(0xffffffff,.5f*sun.day);for(int j=0;j<3;j++)ball2(u+(j-1)*w*.45f,v+(j==1)*.02f,-.066f+.0002f*j,w*(j==1?.42f:.32f),c,0x00ffffff,G_DEPTH|G_NOWRITE);}
 	u32 hc=mixc(mixc(HEX(0x231a35),HEX(0x4f7d5a),sun.day),HEX(0x0c1020),sun.night);
 	for(int s=-1;s<=1;s+=2){float a=s<0?-2.04f:1.40f;for(int i=0;i<10;i++){float u0=a+.064f*i,u1=u0+.064f;
 		#define HILL(u) (1.17f+.06f*sinf((u)*13+s)+.028f*sinf((u)*31))
 		float p[4][3];st(0,u0,HILL(u0),-.064f,p[0]);st(0,u1,HILL(u1),-.064f,p[1]);st(0,u1,.95f,-.064f,p[2]);st(0,u0,.95f,-.064f,p[3]);u32 lo=mulc(hc,HEX(0xc8c8c8));vq(p,(u32[4]){hc,hc,lo,lo},G_DEPTH);}}
-	// sunlight through the panes onto the floor
-	if(sun.el>4&&sun.el<72){float t=tanf(sun.el*PI_F/180),az=CLAMP(sun.arc*1.25f,-1.25f,1.25f),C=cosf(az)/t,S=-sinf(az)/t,f=.26f*ss(4,14,sun.el);u32 c=alpha(mixc(HEX(0xffb46a),HEX(0xfff0d0),ss(4,30,sun.el)),f);
+}
+// sunlight through the panes onto the floor
+static void draw_beams(void){if(!save.plain&&sun.el>4&&sun.el<72){float t=tanf(sun.el*PI_F/180),az=CLAMP(sun.arc*1.25f,-1.25f,1.25f),C=cosf(az)/t,S=-sinf(az)/t,f=.26f*ss(4,14,sun.el);u32 c=alpha(mixc(HEX(0xffb46a),HEX(0xfff0d0),ss(4,30,sun.el)),f);
 		for(int s=-1;s<=1;s+=2)for(int j=0;j<2;j++)for(int i=0;i<2;i++){float a=(s<0?-2.03f:1.41f)+i*.325f,b=a+.295f,v0=j?1.64f:.96f,v1=j?2.14f:1.59f,mx=4.1f/C;if(v0>=mx)continue;if(v1>mx)v1=mx;
 			float P[4][2]={{a+S*v1,C*v1},{b+S*v1,C*v1},{b+S*v0,C*v0},{a+S*v0,C*v0}},p[4][3];bool in=true;for(int k=0;k<4;k++){if(fabsf(P[k][0])>2.15f)in=false;st(0,P[k][0],.026f,P[k][1],p[k]);}if(in)vq(p,(u32[4]){c,c,c,c},G_DEPTH|G_ADD|G_NOWRITE);}}
 }
@@ -53,7 +67,7 @@ void room_tick(float dt,float cx,float cy){
 	else if(!vw.spin){float n=roundf(vw.tyaw/(PI_F/2))*PI_F/2;if(vw.tzoom>0||fabsf(n-vw.tyaw)<.12f)vw.tyaw+=(n-vw.tyaw)*fminf(1,dt*6);}
 	vw.st=((int)roundf(vw.tyaw/(PI_F/2))%4+4)%4;
 	vw.yaw+=(vw.tyaw-vw.yaw)*fminf(1,dt*7);float tp=cy*.45f;vw.pitch+=(tp-vw.pitch)*fminf(1,dt*6);vw.zoom+=(vw.tzoom-vw.zoom)*fminf(1,dt*5);
-	if(vw.st!=1&&!(reading()))vw.full=false;vw.full_a=CLAMP(vw.full_a+(vw.full&&(vw.st!=1||pl.tex)?dt*5:-dt*5),0,1);covershow=CLAMP(covershow+(reading()?dt*4:-dt*4),0,1);
+	if(vw.st!=1&&!(reading()))vw.full=false;static Item*seen;if(!pl.open||!pl.video)seen=NULL;else if(pl.it!=seen&&vw.st==1){seen=pl.it;if(save.vfull&&!vw.spin){vw.full=true;vw.tzoom=1;}}vw.full_a=CLAMP(vw.full_a+(vw.full&&(vw.st!=1||pl.tex)?dt*5:-dt*5),0,1);covershow=CLAMP(covershow+(reading()?dt*4:-dt*4),0,1);
 	int nb=kcount[K_BOOK]-kbad[K_BOOK],nc=kcount[K_COMIC]-kbad[K_COMIC];int b=CLAMP(sel[K_BOOK],0,nb>0?nb-1:0)/BOOKS_PER_CASE,c=CLAMP(sel[K_COMIC],0,nc>0?nc-1:0)/COMICS_PER_ROW;shelf_page=b;comic_page=c;
 	for(int i=0;i<kcount[K_BOOK];i++){Item*it=lib_get(K_BOOK,i);float t=(i==sel[K_BOOK]&&tab==TAB_SHELF&&!ui_comics)?1:0;it->lift+=(t-it->lift)*fminf(1,dt*9);load_cover(it,i/BOOKS_PER_CASE,shelf_page);}
 	for(int i=0;i<kcount[K_COMIC];i++){Item*it=lib_get(K_COMIC,i);float t=(i==sel[K_COMIC]&&tab==TAB_SHELF&&ui_comics)?1:0;it->lift+=(t-it->lift)*fminf(1,dt*9);load_cover(it,i/COMICS_PER_ROW,comic_page);}
@@ -91,7 +105,7 @@ static void draw_comics(void){
 		float g=.86f+.14f*it->lift;sq(NULL,G_DEPTH,0,u-W/2-.004f,v-.004f,u+W/2+.004f,v+H+.004f,d0-.003f,d1-.003f,0,0,SH(HEX(0xefe6cf)));
 		if(it->cover)sq(it->cover,G_DEPTH,0,u-W/2,v,u+W/2,v+H,d0,d1,it->cu,it->cv,SH(0xffffffff));else made_cover(it,u,v,W,H,d0,d1,g);ribbon(it,u+W/2,v+H,d1+.005f);}
 	sq(NULL,G_DEPTH,0,-1.2f,.518f,1.2f,.533f,.306f,.306f,0,0,HEX(0xa97c35));}
-static void glow(int k,float u,float v,float d,float w,float h,float s,u32 c){float i[4][3],o[4][3];st(k,u-w,v+h,d,i[0]);st(k,u+w,v+h,d,i[1]);st(k,u+w,v-h,d,i[2]);st(k,u-w,v-h,d,i[3]);st(k,u-w-s,v+h+s,d,o[0]);st(k,u+w+s,v+h+s,d,o[1]);st(k,u+w+s,v-h-s,d,o[2]);st(k,u-w-s,v-h-s,d,o[3]);Vtx q[24];int n=0;u32 z=c&0xffffff;for(int a=0;a<4;a++){int b=(a+1)&3;Vtx p[4]={{i[a][0],i[a][1],i[a][2],0,0,c},{i[b][0],i[b][1],i[b][2],0,0,c},{o[b][0],o[b][1],o[b][2],0,0,z},{o[a][0],o[a][1],o[a][2],0,0,z}};q[n++]=p[0];q[n++]=p[1];q[n++]=p[2];q[n++]=p[0];q[n++]=p[2];q[n++]=p[3];}batch_end();gfx_draw(NULL,G_DEPTH|G_ADD|G_NOWRITE,q,n);}
+static void glow(int k,float u,float v,float d,float w,float h,float s,u32 c){if(save.plain)return;float i[4][3],o[4][3];st(k,u-w,v+h,d,i[0]);st(k,u+w,v+h,d,i[1]);st(k,u+w,v-h,d,i[2]);st(k,u-w,v-h,d,i[3]);st(k,u-w-s,v+h+s,d,o[0]);st(k,u+w+s,v+h+s,d,o[1]);st(k,u+w+s,v-h-s,d,o[2]);st(k,u-w-s,v-h-s,d,o[3]);Vtx q[24];int n=0;u32 z=c&0xffffff;for(int a=0;a<4;a++){int b=(a+1)&3;Vtx p[4]={{i[a][0],i[a][1],i[a][2],0,0,c},{i[b][0],i[b][1],i[b][2],0,0,c},{o[b][0],o[b][1],o[b][2],0,0,z},{o[a][0],o[a][1],o[a][2],0,0,z}};q[n++]=p[0];q[n++]=p[1];q[n++]=p[2];q[n++]=p[0];q[n++]=p[2];q[n++]=p[3];}batch_end();gfx_draw(NULL,G_DEPTH|G_ADD|G_NOWRITE,q,n);}
 static void t3(int k,Font*f,float u,float v,float d,float s,u32 c,const char*fmt,...)__attribute__((format(printf,8,9)));
 #include <stdarg.h>
 static void t3(int k,Font*f,float u,float v,float d,float s,u32 c,const char*fmt,...){char b[128];va_list a;va_start(a,fmt);vsnprintf(b,sizeof b,fmt,a);va_end(a);float o[3],p[3],r[3],dn[3]={0,-s,0};st(k,u,v,d,o);st(k,u+s,v,d,p);for(int i=0;i<3;i++)r[i]=p[i]-o[i];text3(f,o,r,dn,0,c,b,G_DEPTH|G_NOWRITE);}
@@ -135,7 +149,7 @@ static void draw_music(void){bool on=pl.open&&!pl.video,go=on&&!pl.paused;static
 		if(on){char t[40];snprintf(t,sizeof t,"%.38s",pl.name);float s=.0026f,w=text_w(F16,t)*s;if(w>.6f)s*=.6f/w;sq(NULL,G_DEPTH,2,-.32f,1.24f,.32f,1.32f,P+.011f,P+.011f,0,0,HEX(0x15151a));t3(2,F16,-text_w(F16,t)*s/2,1.312f,P+.014f,s,HEX(0xf3e9d2),"%s",t);}}
 }
 static void draw_arcade(void){float W=.285f,U=-.95f;float o[3],a[3],b[3];st(3,U-W,1.605f,.335f,o);st(3,U+W,1.605f,.335f,a);st(3,U-W,1.075f,.298f,b);float r[3],d[3];for(int i=0;i<3;i++){r[i]=(a[i]-o[i])/320;d[i]=(b[i]-o[i])/208;}game_snap3(o,r,d);
-	{char g[24];const char*n=game_names[game_id&3];int i=0;for(;n[i]&&i<23;i++)g[i]=n[i]>='a'&&n[i]<='z'?n[i]-32:n[i];g[i]=0;t3(3,F28,U-text_w(F28,g)*.0027f/2,1.873f,.46f,.0027f,HEX(0x5d2160),"%s",g);}
+	{char g[24];const char*n=game_names[game_id];int i=0;for(;n[i]&&i<23;i++)g[i]=n[i]>='a'&&n[i]<='z'?n[i]-32:n[i];g[i]=0;t3(3,F28,U-text_w(F28,g)*.0027f/2,1.873f,.46f,.0027f,HEX(0x5d2160),"%s",g);}
 	float D=.036f;u32 ch=HEX(0xe9ecdf),y=HEX(0xf0cf73);int nb=0,nc=0;for(int i=0;i<nitems;i++)if(items[i].done){if(items[i].kind==K_BOOK)nb++;if(items[i].kind==K_COMIC)nc++;}
 	t3(3,F28,-.02f,1.95f,D,.0042f,y,"MY COUNT");sq(NULL,G_DEPTH|G_NOWRITE,3,-.02f,1.805f,1.22f,1.810f,D,D,0,0,alpha(ch,.6f));
 	t3(3,F28,-.02f,1.79f,D,.0040f,ch,"Books");t3(3,F28,1.22f-text_w(F28,"00000")*.004f,1.79f,D,.0040f,y,"%5d",save.books);t3(3,F28,-.02f,1.64f,D,.0040f,ch,"Comics");t3(3,F28,1.22f-text_w(F28,"00000")*.004f,1.64f,D,.0040f,y,"%5d",save.comics);
@@ -168,18 +182,22 @@ void incoming_draw(int e){
 	size_text(a,24,wi.room);snprintf(t,sizeof t,"%s free",a);text(F12,14,221,mute,t);const char*q="You can close the lid while files arrive.";text(F12,388-text_w(F12,q),221,mute,q);batch_end();}
 void room_draw(int e){
 	gfx_target(e,HEX(0x120d10));
-	if(vw.full_a<1){float sl=gfx_slider(),iod=(e==SCR_LEFT?-1:1)*sl*.045f;gfx_persp(50,iod);
+	if(vw.full_a<1){float sl=gfx_slider(),iod=(e==SCR_LEFT?-1:1)*sl*.045f;if(!save.room)gfx_persp(50,iod);
 		// camera: the middle of the room, gliding toward the station when zoomed
 		static const float N[4][3]={{0,1.29f,0},{0,1.13f,0},{0,1.05f,0},{.1f,1.28f,0}};float zu=0,zv=1.3f,zd=1.2f;int s=vw.st;
 		if(s==0){if(ui_comics){zu=-1.02f+(sel[K_COMIC]%COMICS_PER_ROW)*.34f;zv=.72f;zd=1.25f;}else{float w,h;Item*it=lib_get(K_BOOK,sel[K_BOOK]);slot_pos(sel[K_BOOK]%BOOKS_PER_CASE,&zu,&zv);if(it)book_dim(it,&w,&h);zv+=.14f;zd=1.0f;}zu=CLAMP(zu,-.8f,.8f);}
 		if(s==1){zv=1.135f;zd=1.06f;}if(s==2){zv=1.34f;zd=1.28f;}if(s==3){if(tab==TAB_PLAY){zu=-.95f;zv=1.38f;zd=1.22f;}else{zu=.6f;zv=1.55f;zd=1.35f;}}
 		static float cu,cv,cd=2.2f,ct;static float last;float dt=CLAMP(app_t-last,0,.1f);last=app_t;float k=fminf(1,dt*7);cu+=(zu-cu)*k;cv+=(zv-cv)*k;cd+=(zd-cd)*k;ct+=(N[s][1]-ct)*k;
 		float zk=vw.zoom,p[3];st(s,cu,cv,cd,p);float bk=.32f*(1-zk);eye[0]=p[0]*zk-sinf(vw.yaw)*bk;eye[1]=1.32f+(p[1]-1.32f)*zk;eye[2]=p[2]*zk+cosf(vw.yaw)*bk;float pt=vw.pitch+(1-zk)*atanf((ct-1.32f)/1.9f)*1.0f;
-		if(s==2)pt+=-.30f*zk;float cy=cosf(vw.yaw),sy=sinf(vw.yaw),cp=cosf(pt),sp=sinf(pt);
+		if(s==2)pt+=-.30f*zk;float yw=vw.yaw;
+		// the pictures are right from one place only, so the eye stays there: stepping closer turns toward the thing and narrows the view
+		if(save.room){float at[2]={cu,cv+cd*tanf(s==2?-.30f:0)},l=sqrtf(R*R+at[0]*at[0]);yw+=zk*atanf(at[0]/R);pt=vw.pitch+(1-zk)*atanf((ct-1.32f)/1.9f)+zk*atanf((at[1]-1.32f)/l);eye[0]=eye[2]=0;eye[1]=1.32f;float t=.4663f*(1.145f+(cd/l*1.06f-1.145f)*zk);gfx_persp(2*atanf(t)*180/PI_F,iod);}
+		float cy=cosf(yw),sy=sinf(yw),cp=cosf(pt),sp=sinf(pt);
 		float X[3]={cy,0,sy},F[3]={sy*cp,sp,-cy*cp},U[3]={-sy*sp,cp,cy*sp};float m[12];for(int i=0;i<3;i++){m[i]=X[i];m[4+i]=U[i];m[8+i]=-F[i];fw_[i]=F[i];}
 		for(int r=0;r<3;r++)m[r*4+3]=-(m[r*4]*eye[0]+m[r*4+1]*eye[1]+m[r*4+2]*eye[2]);gfx_mtx(m);
-		for(int i=0;i<4;i++)if(rt[i]){if(sun.on)gfx_draw_mix(rs[i],rt[i],sun.day>.004f?rd_[i]:NULL,sun.day,amb,G_DEPTH);else gfx_draw_static(rs[i],rt[i],G_DEPTH);}
-		if(sun.on&&cosf(vw.yaw)>-.75f)draw_sky();
+		if(save.room){bool sky=sun.on&&cosf(yw)>-.75f;if(sky)draw_sky();for(int i=0;i<5;i++)if(rt[i]&&(i==4||cosf(yw-i*PI_F/2)>-.4f)){if(sun.on)gfx_draw_mix(ps_[i],rt[i],sun.day>.004f?rd_[i]:NULL,sun.day,amb,!i&&sky?0:G_OPAQUE);else gfx_draw_static(ps_[i],rt[i],G_OPAQUE);}if(sky)draw_beams();}
+		else for(int i=0;i<4;i++)if(rt[i]){if(sun.on)gfx_draw_mix(rs[i],rt[i],sun.day>.004f?rd_[i]:NULL,sun.day,amb,G_DEPTH);else gfx_draw_static(rs[i],rt[i],G_DEPTH);}
+		if(!save.room&&sun.on&&cosf(vw.yaw)>-.75f){draw_sky();draw_beams();}
 		#define SEES(k) (cosf(vw.yaw-(k)*PI_F/2)>-.35f)
 		if(SEES(0)){draw_books();draw_comics();}if(SEES(1))draw_tv();if(SEES(2))draw_music();if(SEES(3))draw_arcade();
 		if(covershow>.01f&&rd.it)draw_open_book();batch_end();}
@@ -188,4 +206,5 @@ void room_draw(int e){
 		else if(rd.it&&rd.panel>=0)panel_draw(400,240,vw.full_a);else if(rd.it){PageTex*t=rd.is_text?NULL:reader_tex(rd.cur);if(t){float s=400.f/t->w,h=t->h*s;float b=320.f*rd.zoom/t->w,range=fmaxf(1,t->h*b-208);float y=h>240?-(h-240)*CLAMP(rd.sy/range,0,1):(240-h)/2;image(t->tex,0,y,400,h,0,0,(t->w-.5f)/tex_w(t->tex),(t->h-.5f)/tex_h(t->tex),a);}}
 		batch_end();}
 	if(tab==TAB_SHELF&&vw.st==0&&!vw.spin&&fabsf(vw.yaw-vw.tyaw)<.2f){Item*it=lib_get(ui_comics?K_COMIC:K_BOOK,sel[ui_comics?K_COMIC:K_BOOK]);if(it&&it->readable!=2){gfx_ortho();float w=text_w(F12,it->title);if(w>330)w=330;rrect(200-w/2-10,214,w+20,20,10,alpha(HEX(0x10282b),.88f));text_fit(F12,200-w/2,217,w+1,HEX(0xf3e9d2),it->title);batch_end();}}
+	if(save.meter){static float fps;static int n;if(e==SCR_LEFT){n++;double t=plat_time();static double last;if(t-last>=1){fps=n/(t-last);last=t;n=0;}}float c,g;gfx_load(&c,&g);char b[48];snprintf(b,sizeof b,"%.0f fps   CPU %.1f   GPU %.1f ms",fps,c,g);gfx_ortho();rrect(6,5,text_w(F12,b)+14,18,9,alpha(HEX(0x000000),.6f));text(F12,13,6,HEX(0xffffff),b);batch_end();}
 }

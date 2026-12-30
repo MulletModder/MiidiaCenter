@@ -1,4 +1,4 @@
-MII-DIA CENTER for Nintendo 3DS  -  v1.5.1
+MII-DIA CENTER for Nintendo 3DS  -  v1.6.0
 One file for the New 3DS and the older models.
 
 INSTALL
@@ -123,3 +123,21 @@ The 3D room is switched off to save power for the transfer. The top screen
 shows the file, its speed, what is next in line and what has arrived. Tap
 Play Brick Break to play while you wait, and Done to go back to the room.
 You can close the lid while files arrive.
+
+GRAPHICS (gear button, then Graphics)
+Preset changes everything at once: Best looks, Balanced or Fastest.
+Room       Full 3D, or Pre-rendered: ready-made pictures of the room, with
+           your books, the TV and the games still live in it.
+3D effect  Off means the room is drawn once instead of twice.
+Frame rate 60, or 30 to save battery and leave more time for videos.
+Small effects   Clouds, stars and glows.
+Videos open     In the room, or straight to full screen.
+Speed display   Shows the frames a second and the load, so you can compare.
+An older 3DS starts with the pre-rendered room.
+
+POOL (Play tab)
+8 ball, against the 3DS (easy or good) or a friend taking turns. Touch the
+table to aim, slide the bar for power and lift to shoot; slide back to zero
+to cancel. Left and Right on the Control Pad aim finely, Up and Down set the
+power and A shoots. The ball button puts top or back spin on the white ball.
+After a foul you can drag the white ball first.

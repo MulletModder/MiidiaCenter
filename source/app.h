@@ -18,7 +18,7 @@ typedef uint16_t u16; typedef uint32_t u32; typedef int16_t s16; typedef int64_t
 #define DATA_DIR "sdmc:/3ds/MiidiaCenter"
 #define OLD_DIR "sdmc:/3ds/MediaDen"          // v1.0.0 kept its files here
 #define APP_NAME "Mii-dia Center"
-#define VERSION "1.5.1"
+#define VERSION "1.6.0"
 
 // ---- platform (plat_3ds.c / plat_host.c)
 const char *plat_path(const char *p);          // maps romfs:/ and sdmc:/ on the PC test build
@@ -49,8 +49,8 @@ extern bool snd_ok;
 // ---- graphics (gfx_3ds.c / gfx_host.c)
 typedef struct { float x, y, z, u, v; u32 c; } Vtx;    // colour is 0xAABBGGRR
 typedef struct Tex Tex;
-enum { TEX_565, TEX_4444, TEX_A8 };
-enum { G_DEPTH = 1, G_ADD = 2, G_NOWRITE = 4, G_OPAQUE = 8 };
+enum { TEX_565, TEX_4444, TEX_A8, TEX_5551 };
+enum { G_DEPTH = 1, G_ADD = 2, G_NOWRITE = 4, G_OPAQUE = 8 };   // opaque: the alpha in the picture is ignored
 enum { SCR_LEFT, SCR_RIGHT, SCR_BOTTOM };
 Tex *tex_new(int w, int h, int fmt);                    // power of two, up to 1024
 void tex_free(Tex *t);
@@ -66,7 +66,8 @@ void gfx_mtx(const float m[12]);                        // model-view, 3x4 row m
 void gfx_draw(Tex *t, int flags, const Vtx *v, int n);
 void gfx_draw_mix(int id, Tex *a, Tex *b, float k, u32 tint, int flags);   // a stored mesh, a blended toward b, times a colour
 int  gfx_static(const Vtx *v, int n); void gfx_draw_static(int id, Tex *t, int flags);
-float gfx_slider(void);
+float gfx_slider(void);                                 // 0 when the 3D effect is off
+void gfx_rate(int fps); void gfx_load(float *cpu, float *gpu);   // milliseconds for the last frame
 
 #define RGB(r,g,b) (0xff000000u|((u32)(b)<<16)|((u32)(g)<<8)|(u32)(r))
 #define HEX(h) RGB(((h)>>16)&255,((h)>>8)&255,(h)&255)
@@ -115,7 +116,7 @@ typedef struct {
 extern Item *items; extern int nitems;
 extern int kidx[K_N][512], kcount[K_N], kbad[K_N];   // unreadable files are moved to the end of the list
 void lib_unreadable(Item *it);
-extern struct Save { int books, comics, fsize, examples, vol, hi_stack, hi_worm, loop, sun, subs, subsize, lid, hi_brick, hi_inv, shuffle; int pages; } save;
+extern struct Save { int books, comics, fsize, examples, vol, hi_stack, hi_worm, loop, sun, subs, subsize, lid, hi_brick, hi_inv, hi_pool, shuffle; int pages; int room, flat, slow, plain, vfull, meter; } save;   // room: -1 not chosen, 0 full 3D, 1 pre-rendered; flat: no 3D effect; slow: 30 frames; plain: no small effects; vfull: films open full screen
 void lib_dirs(void); void lib_scan(void); void lib_save(void); void lib_rescan(void);
 Item *lib_get(int kind, int i);
 extern const char *kind_dir[K_N];
@@ -203,7 +204,7 @@ bool player_lid(void);                             // keep going with the lid cl
 
 // ---- room, screens, games, Wi-Fi
 extern struct View { float yaw, tyaw, pitch, zoom, tzoom; bool spin; int st; bool full; float full_a; } vw;
-void room_init(void); void sun_tick(void); void room_go(int st); void room_tick(float dt, float cx, float cy); void room_draw(int eye);
+void room_init(void); void sun_tick(void); void room_go(int st); void room_tick(float dt, float cx, float cy); void room_draw(int eye); void room_mode(void);
 extern int shelf_page, comic_page, sel[K_N];
 #define BOOKS_PER_CASE 20
 #define COMICS_PER_ROW 7
@@ -213,11 +214,12 @@ enum { B_A=1,B_B=2,B_X=4,B_Y=8,B_L=16,B_R=32,B_UP=64,B_DOWN=128,B_LEFT=256,B_RIG
 typedef struct { u32 down, held; bool touch, tdown, tup; int tx, ty; float cx, cy; } Input;
 void ui_tick(Input *in, float dt); void ui_draw(void); void ui_toast(const char *s);
 void ui_tab(int t);
-void game_tick(Input *in, float dt, int gy); void game_draw(void); extern const char*const game_names[4]; extern int game_id; extern int game_score; extern int game_state;
+void game_tick(Input *in, float dt, int gy); void game_draw(void); extern const char*const game_names[5]; extern int game_id; extern int game_score; extern int game_state;
 void game_snap3(const float o[3], const float r[3], const float d[3]);
 typedef struct { char name[96]; volatile long left, total; volatile float rate; int nnext; char next[5][64]; int nlog; char log[5][64]; volatile u64 room; } Incoming;
 extern Incoming wi;                                // the file that is coming (bytes, bytes a second), the names after it, and the last ones that arrived
 bool wifi_start(void); void wifi_stop(void); bool wifi_busy(void);   // busy: something came in the last seconds
+void pool_start(int vs); void pool_tick(Input *in, float dt); void pool_scene(void (*q)(float, float, float, float, u32), bool flat); const char *pool_result(void); const char *pool_why(void);   // vs: 0 easy 3DS, 1 good 3DS, 2 two players
 void game_start(int id); void incoming_draw(int eye); bool app_rest(Input *in);   // rest: nothing on the screens needs drawing this time
  extern char wifi_addr[64], wifi_msg[128]; extern int wifi_got; extern bool wifi_on; extern float wifi_part; extern int wifi_wait;   // wifi_part: how much of a file has come, or -1; wifi_wait: files queued after it
 void app_init(void); void app_tick(Input *in, float dt); void app_draw(void); void app_exit(void);

@@ -4,7 +4,7 @@
 #include <sys/stat.h>
 #include <strings.h>
 #define MAXI 1200
-Item *items; int nitems; int kidx[K_N][512], kcount[K_N], kbad[K_N]; struct Save save;
+Item *items; int nitems; int kidx[K_N][512], kcount[K_N], kbad[K_N]; struct Save save={.room=-1};
 const char *kind_dir[K_N]={"books","comics","videos","music","movies"};
 static const char *exts[K_N]={"txt md epub docx pdf html htm fb2 odt rtf log csv","cbz zip pdf","mp4 m4v mov 3gp","mp3 m4a aac ogg opus flac wav mp4","mp4 m4v mov 3gp"};
 bool ext_is(const char*n,const char*l){const char*e=strrchr(n,'.');if(!e)return false;e++;size_t k=strlen(e);if(!k)return false;while(*l){size_t m=strcspn(l," ");if(m==k&&!strncasecmp(l,e,k))return true;l+=m;while(*l==' ')l++;}return false;}
@@ -39,7 +39,7 @@ void lib_scan(void){
 	FILE*f=fopen(plat_path(DATA_DIR"/state.txt"),"r"); if(!f)f=fopen(plat_path(DATA_DIR"/state.bak"),"r"); char l[256];
 	if(f&&first)while(fgets(l,sizeof l,f)){int v;char k[32];if(sscanf(l,"set %31s %d",k,&v)==2){
 		#define S(n) if(!strcmp(k,#n))save.n=v;
-		S(books)S(comics)S(fsize)S(examples)S(hi_stack)S(hi_worm)S(loop)S(sun)S(subs)S(subsize)S(lid)S(hi_brick)S(hi_inv)S(shuffle)S(pages)}}
+		S(books)S(comics)S(fsize)S(examples)S(hi_stack)S(hi_worm)S(loop)S(sun)S(subs)S(subsize)S(lid)S(hi_brick)S(hi_inv)S(hi_pool)S(room)S(flat)S(slow)S(plain)S(vfull)S(meter)S(shuffle)S(pages)}}
 	save.fsize=CLAMP(save.fsize,0,2);save.books=CLAMP(save.books,0,99999);save.comics=CLAMP(save.comics,0,99999);
 	for(int k=0;k<K_N;k++){ snprintf(p,sizeof p,DATA_DIR"/%s",kind_dir[k]); rootn=strlen(p)+1; scan(p,k,false,0); if(save.examples){snprintf(p,sizeof p,"romfs:/media/%s",kind_dir[k]);rootn=strlen(p)+1;scan(p,k,true,0);} }
 	qsort(items,nitems,sizeof(Item),cmp); int c[K_N]={0}; for(int i=0;i<nitems;i++)kidx[items[i].kind][c[items[i].kind]++]=i;
@@ -50,7 +50,7 @@ void lib_scan(void){
 void lib_save(void){
 	FILE*f=fopen(plat_path(DATA_DIR"/state.new"),"w"); if(!f)return;
 	#define W(n) fprintf(f,"set " #n " %d\n",save.n);
-	W(books)W(comics)W(fsize)W(examples)W(hi_stack)W(hi_worm)W(loop)W(sun)W(subs)W(subsize)W(lid)W(hi_brick)W(hi_inv)W(shuffle)W(pages)
+	W(books)W(comics)W(fsize)W(examples)W(hi_stack)W(hi_worm)W(loop)W(sun)W(subs)W(subsize)W(lid)W(hi_brick)W(hi_inv)W(hi_pool)W(room)W(flat)W(slow)W(plain)W(vfull)W(meter)W(shuffle)W(pages)
 	for(int i=0;i<nitems;i++)if(items[i].pos||items[i].done||items[i].total)fprintf(f,"item %08x %d %d %d\n",(unsigned)items[i].hash,items[i].pos,items[i].total,items[i].done);
 	bool ok=!ferror(f); ok&=!fclose(f); if(!ok)return;
 	remove(plat_path(DATA_DIR"/state.bak")); char a[256],b[256]; snprintf(a,256,"%s",plat_path(DATA_DIR"/state.txt")); snprintf(b,256,"%s",plat_path(DATA_DIR"/state.bak")); rename(a,b); snprintf(b,256,"%s",plat_path(DATA_DIR"/state.new")); rename(b,a);

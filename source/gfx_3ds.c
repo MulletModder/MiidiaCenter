@@ -5,7 +5,7 @@
 struct Tex { C3D_Tex t; int fmt; };
 static C3D_RenderTarget *rt[3]; static DVLB_s *dvlb; static shaderProgram_s prog; static int uMvp;
 static Vtx *ring[2]; static int ringi, used; static C3D_Mtx proj, mv; static int cur, curflags=-1; static Tex *curtex; static int texstate=-1; static bool dirty; static bool y2r;
-static struct { Vtx *v; int n; } st[8]; static int nst;
+static struct { Vtx *v; int n; } st[12]; static int nst;
 #define XFER (GX_TRANSFER_FLIP_VERT(0)|GX_TRANSFER_OUT_TILED(0)|GX_TRANSFER_RAW_COPY(0)|GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8)|GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8)|GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
 void gfx_init(void) {
 	gfxSet3D(true); C3D_Init(C3D_DEFAULT_CMDBUF_SIZE*2);
@@ -35,7 +35,7 @@ static void setup(Tex *t, int fl) {
 		else if(ts==1){ C3D_TexEnvSrc(e,C3D_Both,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0); C3D_TexEnvFunc(e,C3D_Both,GPU_MODULATE); }
 		else { C3D_TexEnvSrc(e,C3D_RGB,GPU_PRIMARY_COLOR,0,0); C3D_TexEnvFunc(e,C3D_RGB,GPU_REPLACE); C3D_TexEnvSrc(e,C3D_Alpha,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0); C3D_TexEnvFunc(e,C3D_Alpha,GPU_MODULATE); } }
 	if(fl!=curflags){ curflags=fl; C3D_DepthTest(fl&G_DEPTH,GPU_GEQUAL,(fl&G_NOWRITE)||!(fl&G_DEPTH)?GPU_WRITE_COLOR:GPU_WRITE_ALL);
-		if(fl&G_ADD) C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_SRC_ALPHA,GPU_ONE,GPU_ZERO,GPU_ONE); else C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_SRC_ALPHA,GPU_ONE_MINUS_SRC_ALPHA,GPU_ONE,GPU_ONE_MINUS_SRC_ALPHA); }
+		if(fl&G_OPAQUE) C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_ONE,GPU_ZERO,GPU_ONE,GPU_ZERO); else if(fl&G_ADD) C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_SRC_ALPHA,GPU_ONE,GPU_ZERO,GPU_ONE); else C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_SRC_ALPHA,GPU_ONE_MINUS_SRC_ALPHA,GPU_ONE,GPU_ONE_MINUS_SRC_ALPHA); }
 }
 static void arrays(const Vtx *base, int n) { C3D_BufInfo *b=C3D_GetBufInfo(); BufInfo_Init(b); BufInfo_Add(b,base,sizeof(Vtx),3,0x210); C3D_DrawArrays(GPU_TRIANGLES,0,n); }
 void gfx_draw(Tex *t, int fl, const Vtx *v, int n) { if(n<=0||used+n>VMAX) return; setup(t,fl); Vtx *d=ring[ringi]+used; memcpy(d,v,n*sizeof(Vtx)); used+=n; arrays(d,n); }
@@ -48,8 +48,10 @@ void gfx_draw_mix(int i, Tex *a, Tex *b, float k, u32 tint, int fl) {
 	e=C3D_GetTexEnv(n); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_Both,GPU_PREVIOUS,GPU_CONSTANT,0); C3D_TexEnvFunc(e,C3D_Both,GPU_MODULATE); C3D_TexEnvColor(e,tint);
 	arrays(st[i].v,st[i].n); C3D_TexEnvInit(C3D_GetTexEnv(n)); texstate=-1;
 }
-float gfx_slider(void) { return osGet3DSliderState(); }
-Tex *tex_new(int w, int h, int fmt) { Tex *t=calloc(1,sizeof(Tex)); if(!t) return NULL; t->fmt=fmt; if(!C3D_TexInit(&t->t,w,h,fmt==TEX_A8?GPU_A8:fmt==TEX_4444?GPU_RGBA4:GPU_RGB565)){ free(t); return NULL; } C3D_TexSetFilter(&t->t,GPU_LINEAR,GPU_LINEAR); C3D_TexSetWrap(&t->t,GPU_CLAMP_TO_EDGE,GPU_CLAMP_TO_EDGE); memset(t->t.data,0,t->t.size); C3D_TexFlush(&t->t); return t; }
+float gfx_slider(void) { static bool on=true; if(on==(bool)save.flat){ on=!save.flat; gfxSet3D(on); } return on?osGet3DSliderState():0; }
+void gfx_rate(int fps) { C3D_FrameRate(fps); }
+void gfx_load(float *cpu, float *gpu) { *cpu=C3D_GetProcessingTime(); *gpu=C3D_GetDrawingTime(); }
+Tex *tex_new(int w, int h, int fmt) { Tex *t=calloc(1,sizeof(Tex)); if(!t) return NULL; t->fmt=fmt; if(!C3D_TexInit(&t->t,w,h,fmt==TEX_A8?GPU_A8:fmt==TEX_4444?GPU_RGBA4:fmt==TEX_5551?GPU_RGBA5551:GPU_RGB565)){ free(t); return NULL; } C3D_TexSetFilter(&t->t,GPU_LINEAR,GPU_LINEAR); C3D_TexSetWrap(&t->t,GPU_CLAMP_TO_EDGE,GPU_CLAMP_TO_EDGE); memset(t->t.data,0,t->t.size); C3D_TexFlush(&t->t); return t; }
 void tex_free(Tex *t) { if(t){ C3D_TexDelete(&t->t); if(curtex==t) curtex=NULL; free(t); } }
 int tex_w(Tex *t){return t->t.width;} int tex_h(Tex *t){return t->t.height;}
 static const u8 mort[8]={0,1,4,5,16,17,20,21};

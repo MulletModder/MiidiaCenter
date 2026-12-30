@@ -165,11 +165,21 @@ static void add_draw(void){rect(0,0,320,TY,BG);text(F16,12,9,CREAM,"Add your fil
 static void help_draw(void){rect(0,0,320,240,BG);text(F16,12,8,CREAM,"Buttons");btn(252,6,60,26,"Back",-1,true);static const char*r[][2]={{"L / R","turn the room left or right"},{"Circle Pad","look around freely"},{"X","step closer, or fill the screen"},{"Y","let the room revolve by itself"},{"START","play or pause"},{"Control Pad","choose, turn pages, skip 10 s"},{"A / B","open or zoom a panel / go back"},{"SELECT","settings"},{"START+SELECT","close the app"}};for(int i=0;i<9;i++){text(F12,12,40+i*21,GOLD,r[i][0]);text(F12,112,40+i*21,CREAM,r[i][1]);}}
 #define NSET 6
 #define SH_ 30
-static int setsel;
-static void set_flip(int i){if(i==0){save.examples^=1;lib_rescan();ui_toast(save.examples?"Built-in media is back.":"Built-in media is hidden.");}else if(i==1){if(!save.subs){save.subs=1;save.subsize=0;}else if(!save.subsize)save.subsize=1;else save.subs=0;}else if(i==2)save.lid^=1;else if(i==3)save.sun^=1;else if(i==4){set_open=false;go_store();}else help_open=true;lib_save();}
-static void set_tick(void){if(hit(252,6,60,26)||(B&(B_B|B_SELECT))){set_open=false;return;}if(B&B_UP)setsel=(setsel+NSET-1)%NSET;if(B&B_DOWN)setsel=(setsel+1)%NSET;if(B&B_A)set_flip(setsel);for(int i=0;i<NSET;i++)if(hit(8,38+i*SH_,304,SH_-3)){setsel=i;set_flip(i);return;}}
-static void set_draw(void){rect(0,0,320,240,BG);text(F16,12,9,CREAM,"Settings");btn(252,6,60,26,"Done",-1,true);
-	const char*n[NSET]={"Built-in media","Subtitles","Music with the lid closed","Sun","Storage","Buttons"},*d[NSET]={"sample books, films and songs","from a .srt, or in the MP4","plug in headphones","the sky and light in the room","free space, and deleting files","what every button does"},*v[NSET]={save.examples?"Shown":"Hidden",!save.subs?"Off":save.subsize?"Large":"Normal",save.lid?"On":"Off",save.sun?"Real time":"Evening","Open","See"};bool on[NSET]={save.examples,save.subs,save.lid,save.sun,false,false};
+static int setsel;static bool gfx_open;static int gsel;
+// ---- graphics: what each choice costs is up to the console, so there is a speed display to compare them with
+#define NGFX 7
+static const char gp[3][5]={{0,0,0,0,0},{1,0,0,0,0},{1,1,1,1,1}}; // room, flat, slow, plain, vfull
+static int gfx_preset(void){for(int i=0;i<3;i++)if(save.room==gp[i][0]&&save.flat==gp[i][1]&&save.slow==gp[i][2]&&save.plain==gp[i][3]&&save.vfull==gp[i][4])return i;return 3;}
+static void gfx_flip(int i){if(i==0){int p=(gfx_preset()+1)%4%3;save.room=gp[p][0];save.flat=gp[p][1];save.slow=gp[p][2];save.plain=gp[p][3];save.vfull=gp[p][4];}int*v[]={NULL,&save.room,&save.flat,&save.slow,&save.plain,&save.vfull,&save.meter};if(i)*v[i]^=1;gfx_rate(save.slow?30:60);lib_save();}
+static void gfx_tick(void){if(hit(252,6,60,26)||(B&(B_B|B_SELECT))){gfx_open=false;return;}if(B&B_UP)gsel=(gsel+NGFX-1)%NGFX;if(B&B_DOWN)gsel=(gsel+1)%NGFX;if(B&(B_A|B_LEFT|B_RIGHT))gfx_flip(gsel);for(int i=0;i<NGFX;i++)if(hit(8,38+i*26,304,24)){gsel=i;gfx_flip(i);return;}}
+static void gfx_draw_(void){rect(0,0,320,240,BG);text(F16,12,9,CREAM,"Graphics");btn(252,6,60,26,"Back",-1,true);static const char*ps[]={"Best looks","Balanced","Fastest","My mix"},*n[]={"Preset","Room","3D effect","Frame rate","Small effects","Videos open","Speed display"},*d[]={"sets all below","3D or pictures","draws it all twice","30 saves battery","clouds and stars","full is lighter","frames and load"};
+	const char*v[]={ps[gfx_preset()],save.room?"Pre-rendered":"Full 3D",save.flat?"Off":"On",save.slow?"30":"60",save.plain?"Off":"On",save.vfull?"Full screen":"In the room",save.meter?"On":"Off"};bool on[]={true,save.room,!save.flat,!save.slow,!save.plain,save.vfull,save.meter};
+	for(int i=0;i<NGFX;i++){float y=38+i*26;rrect(8,y,304,24,8,i==gsel?HEX(0x2d5a5d):PANEL);text(F12,18,y+4,CREAM,n[i]);text(F12,108,y+4,MUTE,d[i]);rrect(214,y+3,92,18,9,on[i]?GOLD:BG);text_c(F12,260,y+4,on[i]?BG:CREAM,v[i]);}
+	text_c(F12,160,222,MUTE,"Tap a line to change it.");}
+static void set_flip(int i){if(i==0){save.examples^=1;lib_rescan();ui_toast(save.examples?"Built-in media is back.":"Built-in media is hidden.");}else if(i==1){if(!save.subs){save.subs=1;save.subsize=0;}else if(!save.subsize)save.subsize=1;else save.subs=0;}else if(i==2)save.lid^=1;else if(i==3)save.sun^=1;else if(i==4){set_open=false;go_store();}else gfx_open=true;lib_save();}
+static void set_tick(void){if(gfx_open){gfx_tick();return;}if(hit(170,6,76,26)||(B&B_Y)){help_open=true;return;}if(hit(252,6,60,26)||(B&(B_B|B_SELECT))){set_open=false;return;}if(B&B_UP)setsel=(setsel+NSET-1)%NSET;if(B&B_DOWN)setsel=(setsel+1)%NSET;if(B&B_A)set_flip(setsel);for(int i=0;i<NSET;i++)if(hit(8,38+i*SH_,304,SH_-3)){setsel=i;set_flip(i);return;}}
+static void set_draw(void){if(gfx_open){gfx_draw_();return;}rect(0,0,320,240,BG);text(F16,12,9,CREAM,"Settings");btn(170,6,76,26,"Buttons",-1,false);btn(252,6,60,26,"Done",-1,true);
+	const char*n[NSET]={"Built-in media","Subtitles","Music with the lid closed","Sun","Storage","Graphics"},*d[NSET]={"sample books, films and songs","from a .srt, or in the MP4","plug in headphones","the sky and light in the room","free space, and deleting files","speed, pre-rendered room, 3D"},*v[NSET]={save.examples?"Shown":"Hidden",!save.subs?"Off":save.subsize?"Large":"Normal",save.lid?"On":"Off",save.sun?"Real time":"Evening","Open","Open"};bool on[NSET]={save.examples,save.subs,save.lid,save.sun,false,false};
 	for(int i=0;i<NSET;i++){float y=38+i*SH_;rrect(8,y,304,SH_-3,8,i==setsel?HEX(0x2d5a5d):PANEL);text(F12,18,y,CREAM,n[i]);text(F12,18,y+12,MUTE,d[i]);rrect(238,y+3,66,21,10.5f,on[i]?GOLD:BG);text_c(F12,271,y+6,on[i]?BG:CREAM,v[i]);}
 	text_c(F12,160,223,MUTE,APP_NAME" "VERSION);}
 void lib_rescan(void){sheet=NULL;pick=-1;ch_on=-1;vw.full=false;vw.tzoom=0;if(tab==TAB_SHELF)room_go(0);reader_close();player_close();lib_save();lib_scan();}
@@ -200,8 +210,8 @@ toast:
 	if(toast_t>0){float a=CLAMP(toast_t*3,0,1),tw=fminf(text_w(F12,toast),284);rrect(160-tw/2-12,172,tw+24,26,13,alpha(CREAM,a));text_fit(F12,160-tw/2,177,tw+1,alpha(BG,a),toast);}
 	batch_end();}
 // ---- app
-void app_init(void){boot_step("fonts");draw_init();boot_step("media lists");lib_scan();room_init();boot_step("background work");plat_worker_start(player_step,pages_step);room_go(0);}
-void app_tick(Input*in,float dt){app_t+=dt;if(wifi_on){player_tick();ui_tick(in,dt);return;}reader_tick(dt);cover_tick();player_tick();ui_tick(in,dt);sun_tick();room_tick(dt,in->cx,in->cy);}
+void app_init(void){boot_step("fonts");draw_init();boot_step("media lists");lib_scan();if(save.room<0)save.room=plat_is_new?0:1;gfx_rate(save.slow?30:60);room_init();boot_step("background work");plat_worker_start(player_step,pages_step);room_go(0);}
+void app_tick(Input*in,float dt){app_t+=dt;if(wifi_on){player_tick();ui_tick(in,dt);return;}reader_tick(dt);cover_tick();player_tick();ui_tick(in,dt);room_mode();sun_tick();room_tick(dt,in->cx,in->cy);}
 // while files come in, the screens are drawn four times a second unless something is touched or the game is on
 bool app_rest(Input*in){static float next;if(!wifi_on||wgame||in->touch||in->tup||in->down||in->held||app_t>=next||next>app_t+1){next=app_t+.25f;return false;}return true;}
 void app_draw(void){if(wifi_on){incoming_draw(SCR_LEFT);if(gfx_slider()>.01f)incoming_draw(SCR_RIGHT);ui_draw();return;}room_draw(SCR_LEFT);if(gfx_slider()>.01f)room_draw(SCR_RIGHT);ui_draw();}
