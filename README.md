@@ -1,0 +1,1 @@
+MiidiaCenter.cia is the install file for Mii-dia Center v1.5.1 (AGPL v3 or later), downloaded by the install QR code (FBI > Remote Install). The source code is on the main branch and also inside the app, in romfs:/legal.
