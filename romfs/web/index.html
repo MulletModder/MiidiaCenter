@@ -1,0 +1,73 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Mii-dia Center</title>
+<style>body{font:17px/1.45 system-ui;background:#10282b;color:#f3e9d2;max-width:36em;margin:2em auto;padding:0 1em}#d{display:block;border:2px dashed #e0a42e;border-radius:12px;padding:2.2em 1em;text-align:center;cursor:pointer}#d.on{background:#1d3f43}input[type=file]{display:none}ul{padding:0;list-style:none}li{margin:.5em 0;padding:.6em .8em;background:#193a3e;border-radius:8px;overflow-wrap:anywhere}li small{display:block;color:#cdbf9f}select,button{font:inherit}button,li a{color:#10282b;background:#e0a42e;border:0;border-radius:6px;padding:.25em .7em;margin:.4em .4em 0 0;text-decoration:none;display:inline-block;cursor:pointer}fieldset{border:1px solid #3b6469;border-radius:10px;margin:1em 0;padding:.6em 1em}input[type=checkbox]{width:1.15em;height:1.15em;vertical-align:-.2em}.t{color:#cdbf9f;font-size:.9em}</style>
+<h1>Add to your 3DS</h1>
+<label id=d>Drop files here, or tap to choose<input id=f type=file multiple></label>
+<p>PDFs go to <select id=k><option value=books>books<option value=comics>comics</select>, MP4s go to <select id=v><option value=videos>videos<option value=movies>movies</select></p>
+<fieldset><legend>Subtitles</legend>
+<label><input type=checkbox id=s> Write subtitles for videos automatically</label><br>
+<label>People speak <select id=g></select></label><br>
+<label id=el hidden><input type=checkbox id=e> Write them in English</label>
+<p class=t>This computer listens to the video and writes what is said. Keep this page and the Add screen on the 3DS open until it finishes. The first time, it downloads about 95 MB. A PC does this best; an older phone may run out of memory.</p></fieldset>
+<p id=room class=t role=status></p>
+<ul id=l></ul>
+<p class=t>Books: txt, epub, docx, pdf, html, md, rtf, odt. Comics: cbz, zip. Videos: mp4 up to 1024 pixels wide, 400x240 plays best. Music: mp3, m4a, ogg, flac, wav. If you have a .srt or .vtt already, drop it with its video and give it the same name. For a book cover, add a jpg or png with the same name as the book.</p>
+<script src=/subs.js></script>
+<script>
+const $=i=>document.getElementById(i),stem=n=>n.replace(/\.[^.]*$/,'');
+$('g').innerHTML='en English,es Spanish,fr French,de German,it Italian,pt Portuguese,nl Dutch,pl Polish,ru Russian,uk Ukrainian,tr Turkish,ar Arabic,hi Hindi,ja Japanese,ko Korean,zh Chinese,vi Vietnamese,id Indonesian,sv Swedish,el Greek'.split(',').map(x=>'<option value='+x.slice(0,2)+'>'+x.slice(3)).join('');
+$('g').onchange=()=>$('el').hidden=$('g').value=='en';
+try{$('s').checked=localStorage.subs!='0'}catch(e){$('s').checked=true}
+$('s').onchange=()=>{try{localStorage.subs=$('s').checked?1:0}catch(e){}};
+const up=[],talk=[];let sending=0,listening=0,room=null;
+const mb=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1e7?Math.round(n/1048576)+' MB':(n/1048576).toFixed(1)+' MB';
+let site=null; /* the online page, when it runs its queue through this one */
+const tell=m=>{if(site)try{site.w.postMessage(m,site.o)}catch(e){}};
+const space=()=>fetch('/status').then(r=>r.json()).then(s=>{room=s;if(s.total)$('room').textContent='SD card: '+mb(s.free)+' free of '+mb(s.total);tell({miidiaSpace:s})}).catch(()=>{});
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function row(name){const li=document.createElement('li'),b=document.createElement('span'),m=document.createElement('small');b.textContent=name;li.append(b,m);$('l').append(li);return{li,say:t=>m.textContent=t}}
+function add(fs,o={}){fs=[...fs];const own=new Set(fs.filter(f=>/\.(srt|vtt)$/i.test(f.name)).map(f=>stem(f.name).toLowerCase()));
+ for(const f of fs){const r=row(f.name);r.say('Waiting');const film=/\.(mp4|m4v|mov|3gp)$/i.test(f.name);
+  const mine=film&&!o.plain&&$('s').checked&&![...own].some(o=>o==stem(f.name).toLowerCase()||o.startsWith(stem(f.name).toLowerCase()+'.'));
+  up.push({f,r,id:o.id,more:o.more|0,next:o.next||[],to:$('k').value+'-'+(o.movies==null?$('v').value:o.movies?'movies':'videos'),then:mine?{lang:$('g').value,english:!$('el').hidden&&$('e').checked}:null});
+  if(o.id==null){const j=up[up.length-1],b=document.createElement('button');b.textContent='Remove';b.onclick=()=>{const i=up.indexOf(j);if(i>=0){up.splice(i,1);r.li.remove()}};r.li.append(b);j.b=b}}send()}
+function send(){if(sending||!up.length)return;sending=1;const j=up.shift(),x=new XMLHttpRequest;if(j.b)j.b.remove();
+ const over=(ok,why)=>{sending=0;if(j.id!=null)tell({miidiaState:{id:j.id,done:true,ok,say:why||''}});
+  if(!ok&&j.id==null&&!j.done){const b=document.createElement('button');b.textContent='Try again';b.onclick=()=>{b.remove();j.r.say('Waiting');up.push(j);send()};j.r.li.append(b)}
+  if(!up.length)space();send()};
+ if(j.f.size>2147000000){j.r.say('Not added: 2 GB is the most for one file');return over(false,'2 GB is the most for one file')}
+ x.open('PUT','/up/'+j.to+'/'+encodeURIComponent(j.name||j.f.name));
+ x.setRequestHeader('X-Waiting',up.length+(j.more||0));x.setRequestHeader('X-Next',[...up.map(u=>u.name||u.f.name),...(Array.isArray(j.next)?j.next:[])].slice(0,5).map(n=>encodeURIComponent([...String(n)].slice(0,40).join('').replace(/[\ud800-\udfff]/gu,'_'))).join('/'));
+ x.upload.onprogress=e=>{const p=Math.floor(100*e.loaded/e.total);j.r.say('Sending '+p+'%');if(j.id!=null)tell({miidiaState:{id:j.id,pct:p}})};
+ x.onloadend=()=>{const ok=x.status==200;
+  if(j.done)j.done(ok,x.responseText);
+  else if(!ok){j.r.say('Not added: '+(x.responseText||'the 3DS did not answer, try again'));}
+  else if(j.then){j.r.say('Added. Subtitles are next.');talk.push({...j,name:stem(x.responseText||j.f.name)+'.srt'});listen()}
+  else j.r.say('Added');over(ok,x.responseText||'the 3DS did not answer')};x.send(j.f)}
+async function listen(){if(listening||!talk.length)return;listening=1;const j=talk.shift(),r=j.r;let stop=false,said='',at=0;
+ const b=document.createElement('button');b.textContent='Stop';b.onclick=()=>{stop=true;r.say('Stopping')};r.li.append(b);
+ let len=0;const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{len=v.duration;URL.revokeObjectURL(v.src)};v.src=URL.createObjectURL(j.f);
+ let text='';
+ try{text=await MakeSubs(j.f,{...j.then,load:SubsFromNpm,stopped:()=>stop,onStatus:s=>{if(stop)return;
+   if(s.step=='load')r.say('Video added. Getting the subtitle writer: '+Math.floor(100*s.done/s.total)+'%');
+   else if(s.step=='start')r.say('Video added. Starting the subtitle writer');
+   else{at=Math.max(at,s.at||0);if(s.said)said=s.said;r.say('Video added. Writing subtitles: '+clock(at)+(len&&isFinite(len)?' of '+clock(len):'')+(said?' \u201c'+said+'\u201d':''))}}});}
+ catch(e){r.say('Video added, without subtitles. '+(e.message=='Failed to fetch'?'The subtitle writer needs the internet the first time.':e.message))}
+ b.remove();listening=0;
+ if(text){const f=new Blob([text]),a=document.createElement('a');a.textContent='Save a copy';a.download=j.name;a.href=URL.createObjectURL(f);
+  const go=()=>up.push({f,name:j.name,to:j.to,r,done:(ok,t)=>{if(ok){r.say('Added with subtitles');r.li.append(a)}else{r.say('The subtitles are ready but the 3DS did not answer. Open its Add screen and send again.');const n=document.createElement('button');n.textContent='Send again';n.onclick=()=>{n.remove();go();send()};r.li.append(n,a)}}});
+  go();send()}
+ listen()}
+$('f').onchange=()=>{add($('f').files);$('f').value=''};
+$('d').ondragover=e=>{e.preventDefault();$('d').className='on'};$('d').ondragleave=()=>$('d').className='';
+$('d').ondrop=e=>{e.preventDefault();$('d').className='';add(e.dataTransfer.files)};
+/* files handed over by the online page that opened this one */
+if(window.opener&&location.hash=='#from-online'){let got=false;
+ addEventListener('message',e=>{if(e.source!==window.opener||!e.data||!Array.isArray(e.data.miidia))return;const q=e.data.id!=null,known=e.origin=='https://mulletmodder.github.io';if(q&&(known||site&&site.o==e.origin)){site={w:e.source,o:e.origin};add(e.data.miidia.filter(f=>f instanceof File),{id:e.data.id,plain:true,movies:!!e.data.movies,more:e.data.more,next:e.data.next});if(!room)space();else tell({miidiaSpace:room});return}
+  if(got)return;got=true;const fs=e.data.miidia.filter(f=>f instanceof File);if(!fs.length)return;
+  const go=()=>{if(q){site={w:e.source,o:e.origin};add(fs,{id:e.data.id,plain:true,movies:!!e.data.movies});space()}else{if(e.data.movies)$('v').value='movies';add(fs)}};
+  if(known)return go();
+  const r=row(fs.map(f=>f.name).join(', '));r.say('Sent here by another page.');const b=document.createElement('button');b.textContent='Add to the 3DS';b.onclick=()=>{r.li.remove();go()};r.li.append(b)});
+ window.opener.postMessage({miidiaQueue:1},'*');window.opener.postMessage('miidia-ready','*')}
+space();
+addEventListener('beforeunload',e=>{if(sending||listening)e.preventDefault()});
+</script></html>

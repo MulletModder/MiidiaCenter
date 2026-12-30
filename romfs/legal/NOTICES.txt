@@ -1,0 +1,11 @@
+MII-DIA CENTER - LICENCES AND CREDITS
+Mii-dia Center is free software under the GNU Affero General Public License v3 or later. Its source code is in source.zip next to this file (romfs:/legal/source.zip in the installed app).
+
+MuPDF 1.21.1, Artifex Software, AGPL v3. FFmpeg 7.1, LGPL v2.1 or later. libwebp, BSD. libjpeg-turbo, libpng, zlib, FreeType, jbig2dec, OpenJPEG: their own free licences. libctru and citro3d, zlib licence.
+Fonts: Rubik and Literata, SIL Open Font License 1.1. Comic lettering and the banner use Comic Neue and Bangers, SIL OFL 1.1.
+
+EXAMPLE MEDIA
+Pepper & Carrot, episodes 6, 8 and 11, by David Revoy, www.peppercarrot.com, CC BY 4.0. English version by Alex Gryson. Changes: resized, relettered with another font, covers added.
+Big Buck Bunny (www.bigbuckbunny.org) and Sintel (www.sintel.org), (c) Blender Foundation, CC BY 3.0. Changes: short extracts, resized.
+Books: public domain texts from Project Gutenberg, by way of the NLTK corpus.
+Songs: made for Mii-dia Center.

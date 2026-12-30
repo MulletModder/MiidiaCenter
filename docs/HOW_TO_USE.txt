@@ -1,0 +1,125 @@
+MII-DIA CENTER for Nintendo 3DS  -  v1.5.1
+One file for the New 3DS and the older models.
+
+INSTALL
+Scan "Install QR.png" with FBI > Remote Install > Scan QR Code.
+Or copy MiidiaCenter.cia to the SD card and install it with FBI,
+or put MiidiaCenter.3dsx in sdmc:/3ds/ and run it from the Homebrew Launcher.
+No sound? Run the DSP1 app once, then restart Mii-dia Center.
+
+THE ROOM (top screen)
+L / R        turn to the shelf, TV, record player or arcade corner
+Circle Pad   look around
+Y            the room revolves by itself
+X            step closer; on the TV press again to fill the screen
+START        play / pause          SELECT  settings
+START+SELECT close
+
+THE BOTTOM SCREEN works on its own, so a video can keep playing up top.
+Shelf  your books and comics      Read   the open book or comic
+TV     videos, movies, channels   Music  songs and channels
+Play   four small games           Count  tally of books and comics you own
+The gear on the Shelf tab (or SELECT) opens Settings.
+
+CHANNELS
+A channel is a playlist of videos, movies and songs. It plays in order, or
+shuffled, and starts again at the end. TV > Channels > New channel makes one, or tap the
+plus next to any film or song. Edit renames, reorders or deletes it.
+
+SHUFFLE
+The crossed arrows shuffle songs, videos, movies or a channel. Next to a list
+they start something at random; while something plays they switch shuffle on
+or off. Everything plays once before anything comes again, and Previous goes
+back the way it came. With shuffle on, videos and movies carry on by themselves.
+
+AUTOMATIC SUBTITLES
+Send a video over Wi-Fi (see ADD YOUR OWN) with "Write subtitles for videos
+automatically" ticked. The PC or phone listens to it, writes the subtitles and
+puts them next to the video. Keep the page and the Add screen open until it
+says "Added with subtitles". The first time it downloads about 95 MB.
+The 3DS itself is too slow for this, so another device does the listening.
+Your video is not sent anywhere except to the 3DS. Some words will be wrong,
+mostly over loud music. MP4 with AAC sound works; AC-3 sound does not.
+"Mii-dia Center online.html" does the same before the 3DS is on: open it in a
+browser, fix lines if you like, then save the .srt or send it all to the 3DS.
+
+SUBTITLES YOU ALREADY HAVE
+Put a .srt or .vtt file next to the video with the same name:
+  My Film.mp4   My Film.srt   (or My Film.en.srt, My Film.es.srt)
+Text subtitles inside an MP4 work too. The CC button switches them.
+Settings has two sizes. The built-in movie Sintel shows how they look.
+
+COMICS, PANEL BY PANEL
+Tap a panel and it fills both screens. Right and left go to the next one,
+the plus goes closer (drag to move), a tap in the middle shows the page.
+The three lines at the top right hold the page slider and other options.
+Pages without clear gaps between panels are shown in steps instead.
+
+MUSIC WITH THE LID CLOSED
+Songs go on when you close the 3DS. Use headphones, because the speakers may
+go quiet with the lid shut. It uses battery; pause and it sleeps as usual.
+It can be switched off in Settings.
+
+HIDE THE BUILT-IN MEDIA
+Settings > Built-in media, or the button at the bottom of Shelf > Add.
+
+GAMES
+Book Stack, Bookworm, Brick Break (breakout) and Space Raid (space invaders).
+Slide the stylus or use the Control Pad. In Space Raid holding the stylus
+down also fires.
+
+ADD YOUR OWN
+From the website: https://mulletmodder.github.io/MiidiaCenter/ takes books,
+comics, videos and songs and sends them to the 3DS over Wi-Fi.
+Or straight to the 3DS:
+Shelf > Add > Start Wi-Fi adding, then open the address it shows in a
+browser on a phone or PC on the same Wi-Fi, and drop files in.
+Or copy files to the SD card:
+  /3ds/MiidiaCenter/books    txt epub docx pdf html md rtf odt fb2
+  /3ds/MiidiaCenter/comics   cbz zip pdf, or a folder of pictures
+  /3ds/MiidiaCenter/videos   mp4, and their srt or vtt
+  /3ds/MiidiaCenter/movies   mp4, and their srt or vtt
+  /3ds/MiidiaCenter/music    mp3 m4a ogg opus flac wav
+
+THE SUN
+The sky, the sun and the light in the room follow the clock of your 3DS.
+Settings > Sun keeps it evening instead.
+Sunrise and sunset are worked out for 40 degrees north (about the middle
+of the USA) with US-style summer time.
+
+IF IT DOESN'T START
+The bottom screen lists each step while the app loads. If it stops, send a
+photo of that screen or the file 3ds/MiidiaCenter/boot.txt.
+The next start then tries a simpler mode without sound.
+
+BOOK COVERS
+Only books that open get a cover and a place on the shelf. EPUBs use their
+own cover and PDFs their first page. Other books get a cover with the title.
+To choose one, add a JPG or PNG with the same name as the book, next to it
+(not for PDFs). Files that can't be opened are listed last, in grey.
+
+UPDATING FROM MEDIA DEN
+Install over it. It replaces the old app and moves your files and progress to
+the new folder.
+
+VIDEO SIZE
+MP4 with H.264 video, 8-bit. 400x240 is the best size for a New 3DS,
+240x136 at 15 frames a second for an older one. Over 1024 wide won't open.
+The website shrinks videos to these sizes for you before it sends them, and
+turns MKV, WebM and MOV files into MP4. Use Chrome or Edge.
+
+Licences, credits and source code are inside the app and in the source zip.
+
+QUEUE, STORAGE, DELETING
+On the website, drop in as many files as you like and press Send once. Each
+file is sent as soon as it is ready, and files you add later follow while the
+3DS tab stays open. Untick "Queue" to send only when you press Send.
+Shelf > Add > Storage (or Settings > Storage) shows the free space on the SD
+card and your own files, largest first. Tick files, tap Delete, then confirm.
+Deleted files can't be brought back. Built-in media can only be hidden.
+
+WHILE FILES COME IN
+The 3D room is switched off to save power for the transfer. The top screen
+shows the file, its speed, what is next in line and what has arrived. Tap
+Play Brick Break to play while you wait, and Done to go back to the room.
+You can close the lid while files arrive.
